@@ -1,7 +1,8 @@
 """Ticket records.
 
 A ticket is a customer message plus the channel it arrived on. The intent label is only
-present in the evaluation data; the classifier must not look at it.
+present in the evaluation data; the classifier must not look at it. The `kind` field
+marks off-distribution tickets (the adversarial set); the quality corpus has none.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ class Ticket:
     split: str = "dev"
     gold_section: str | None = None
     gold_action: str | None = None
+    kind: str | None = None
 
     def __post_init__(self) -> None:
         if self.intent is not None and self.intent not in INTENTS:
@@ -43,6 +45,7 @@ def load_tickets(path: pathlib.Path) -> list[Ticket]:
             split=row.get("split", "dev"),
             gold_section=row.get("gold_section"),
             gold_action=row.get("gold_action"),
+            kind=row.get("kind"),
         )
         for row in rows
     ]

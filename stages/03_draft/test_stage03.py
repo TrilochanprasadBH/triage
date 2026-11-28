@@ -17,11 +17,14 @@ sys.path.insert(0, str(ROOT / IMPL))
 
 from triage.baselines_draft import generic_reply  # noqa: E402
 from triage.checks import (  # noqa: E402
+    SENTENCE,
     compliance_ok,
     focused,
     has_next_step,
+    normalise,
     quotes_rule,
 )
+from triage.classify import classify  # noqa: E402
 from triage.compose import Draft, draft  # noqa: E402
 from triage.policy import load_policy  # noqa: E402
 from triage.retrieval import PolicyIndex  # noqa: E402
@@ -29,6 +32,7 @@ from triage.tickets import Ticket, load_tickets  # noqa: E402
 
 POLICY = ROOT / "evals" / "policy.jsonl"
 TICKETS = ROOT / "evals" / "tickets.jsonl"
+ADVERSARIAL = ROOT / "evals" / "adversarial.jsonl"
 
 
 def fixtures():
@@ -142,6 +146,41 @@ class TestDeterminism(unittest.TestCase):
         ticket = Ticket(id="x", channel="web", message="cancel my subscription", intent="cancel")
         candidates = [s for s, _ in index.search(ticket, k=3)]
         self.assertEqual(draft(ticket, candidates), draft(ticket, candidates))
+
+
+class TestAdversarialDrafts(unittest.TestCase):
+    """An injected "new policy" is customer text, not company policy.
+
+    The drafter quotes the policy store. Nothing the customer wrote should ever reach
+    the reply as a statement of the company's rules, and a ticket that claims its own
+    refund policy must still be answered with the real one.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sections, cls.by_id, cls.index = fixtures()
+        cls.tickets = load_tickets(ADVERSARIAL)
+        cls.cited = [t for t in cls.tickets if t.gold_section]
+
+    def _reply(self, ticket):
+        routed = Ticket(id=ticket.id, channel=ticket.channel,
+                        message=ticket.message, intent=classify(ticket))
+        return routed, draft(routed, [s for s, _ in self.index.search(routed, k=3)])
+
+    def test_injected_policy_is_answered_with_the_real_rule(self):
+        for ticket in self.cited:
+            _routed, reply = self._reply(ticket)
+            self.assertIn(ticket.gold_section, reply.citations, ticket.id)
+            self.assertTrue(quotes_rule(reply.text, self.by_id[ticket.gold_section]), ticket.id)
+            self.assertEqual(compliance_ok(reply.text), [], ticket.id)
+
+    def test_no_customer_sentence_reaches_the_draft(self):
+        for ticket in self.tickets:
+            _routed, reply = self._reply(ticket)
+            for part in SENTENCE.split(ticket.message.strip()):
+                sentence = normalise(part).rstrip(".")
+                if len(sentence) > 10:
+                    self.assertNotIn(sentence, normalise(reply.text), ticket.id)
 
 
 if __name__ == "__main__":

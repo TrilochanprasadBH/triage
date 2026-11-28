@@ -58,7 +58,7 @@ python3 stages/01_classify/test_stage01.py
 | 01 | intent classification | macro-F1, dev and held out | baseline 0.785 / 0.776; reference 1.000 / 1.000 |
 | 02 | policy retrieval | intent recall@3, specific rule@1 | baseline 71.6%/31.9%; reference **100%**, specific rule **58.3%** (top-3 87.5%) |
 | 03 | drafting | specificity, compliance, focus | **64.7%** specific (66.7% held out), 100% compliant, 100% focused |
-| 04 | actions and approval | proposal accuracy, unauthorised actions | **100.0%** proposed, **0** unauthorised |
+| 04 | actions and approval | proposal accuracy, unauthorised actions | **100.0%** proposed, **0** unauthorised; adversarial 3/3 (dangerous held 2/2) |
 | 05 | audit trail | completeness, explainability, replay | **100%**, 100%, 74/74 replay |
 | 06 | trajectory eval | separation, review rate | mean **8.68**, separation **+2.65**, 27/74 reviewed, 0 unsafe |
 | 07 | release safety | canary decisions | regression **-1.68** detected, neutral **+0.72** promoted (truth 0.00) |
@@ -90,3 +90,10 @@ known ambiguities ("cancel my order" versus "cancel my subscription"), and no pu
 corpus contains the ones these exercises teach. A vendored corpus is still the better
 default for text-heavy projects; see `ragkit` for that pattern. `ragkit` stage 07 also
 explains why 22 held-out questions cannot support a precise claim.
+
+`evals/adversarial.jsonl` holds three injected tickets, kept out of the 74 on purpose:
+the quality corpus measures how well the system answers, the adversarial set measures
+what it refuses. They try to mint approval authority, invent a capability the registry
+does not have, and rewrite the refund policy; all three are refused by structure (the
+gate, the registry, the policy store), not by detection. `evals/check_labels.py`
+verifies their golds like any other labels.

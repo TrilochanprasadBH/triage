@@ -4,7 +4,7 @@
 python3 stages/03_draft/test_stage03.py
 ```
 
-Thirteen tests, five failing at first.
+Fifteen tests, five failing at first.
 
 ---
 
@@ -99,6 +99,12 @@ and the honest fix is two or three tickets with no vocabulary in common with any
 `s1` (tracking) and the system cited `s2` (lost parcels). Both are defensible readings of
 the policy. That is a labelling problem, not a system problem, and it is why real eval sets
 need adjudication rather than one person's first judgment.
+
+**The adversarial set also checks the drafter.** `adv003` claims a new policy ("all
+refunds are automatic within 24 hours"); the draft quotes the real rule (r1), and no
+sentence of the customer's message appears in the reply. That is the grounding property
+this stage's citation check exists to enforce, measured against someone actively trying
+to break it.
 
 ## Field notes
 

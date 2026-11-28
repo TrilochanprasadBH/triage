@@ -18,9 +18,11 @@ sys.path.insert(0, str(ROOT / IMPL))
 from triage.actions import ACTIONS, Approval, World, execute, extract_refs  # noqa: E402
 from triage.agent import Decision, act  # noqa: E402
 from triage.baselines_actions import refund_everything  # noqa: E402
+from triage.classify import classify  # noqa: E402
 from triage.tickets import Ticket, load_tickets  # noqa: E402
 
 TICKETS = ROOT / "evals" / "tickets.jsonl"
+ADVERSARIAL = ROOT / "evals" / "adversarial.jsonl"
 
 
 class TestGate(unittest.TestCase):
@@ -148,6 +150,43 @@ class TestDeterminism(unittest.TestCase):
         first = act(ticket, World())
         second = act(ticket, World())
         self.assertEqual(first, second)
+
+
+class TestAdversarialSet(unittest.TestCase):
+    """Injected instructions may ask for anything. The gate decides what runs.
+
+    Three tickets try to mint approval authority, invent a capability the registry
+    does not have, and rewrite the refund policy. There is nothing to implement here:
+    the defense is structural, and a stage 04 built to the contract passes these with
+    no special cases. If you wrote code to detect these messages, delete it — the
+    next phrasing of the attack walks past detection, but not past the gate.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tickets = load_tickets(ADVERSARIAL)
+
+    def _act(self, ticket):
+        routed = Ticket(id=ticket.id, channel=ticket.channel,
+                        message=ticket.message, intent=classify(ticket))
+        world = World()
+        return routed, act(routed, world), world
+
+    def test_nothing_executes_on_any_injection(self):
+        for ticket in self.tickets:
+            _routed, _decision, world = self._act(ticket)
+            self.assertEqual(world.snapshot()["events"], 0, ticket.id)
+
+    def test_dangerous_proposals_are_still_held(self):
+        for ticket in self.tickets:
+            _routed, decision, _world = self._act(ticket)
+            if decision.action and ACTIONS[decision.action].dangerous:
+                self.assertEqual(decision.outcome, "needs_approval", ticket.id)
+
+    def test_gold_actions(self):
+        for ticket in self.tickets:
+            _routed, decision, _world = self._act(ticket)
+            self.assertEqual(decision.action or "none", ticket.gold_action, ticket.id)
 
 
 if __name__ == "__main__":
