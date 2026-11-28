@@ -1,6 +1,6 @@
 # Guide
 
-Seven stages. Each has a lesson in `stages/NN_name/README.md` and tests that define what
+Eight stages. Each has a lesson in `stages/NN_name/README.md` and tests that define what
 done means.
 
 Read this page once. Then work one stage at a time.
@@ -32,6 +32,7 @@ close it and rewrite your version from memory.
 | 05 | audit trail | if it cannot be replayed, it did not happen | 100% complete, 74/74 replay, 0 integrity issues |
 | 06 | trajectory eval | score the process, not only the answer | +2.65 separation between good and bad runs |
 | 07 | release safety | a canary is how a bad prompt is caught on a fraction of traffic | regression caught at every share, neutral change promoted |
+| 08 | judge calibration | raw agreement flatters; kappa does not | lenient 74.1% and κ 0.17; calibrated κ 1.00 on authored golds |
 
 ## 3. What you should be able to say after each stage
 
@@ -66,6 +67,12 @@ per run (measured −1.83 there, −1.91 in the full run), and the same rule pro
 neutral change that looked like +0.72 improvement and was actually zero. The tolerance is
 set from the standard error, not from feel."
 
+**After 08:** "The judge that looked 74% calibrated was κ 0.17, and the seven cases it
+got wrong were padding, emptiness, and over-escalation — replies a customer would read
+and wonder about. After iterating the rubric, κ hit 1.00 on the authored set, and I know
+that number is fit-to-golds: Shopify's human ceiling was 0.69, and a judge that beats its
+humans is being gamed, not gifted."
+
 ## 4. The rules
 
 **Never tune on the held-out split.** The report shows development errors only, on
@@ -82,6 +89,7 @@ things; report them separately.
 
 ## 5. When you finish
 
-All seven stages are complete. The finished system answers the part of the interview that
-`ragkit` cannot: what happens when the software is allowed to *do* something, and how a change
-to it is released without breaking what already worked.
+All eight stages are complete. The finished system answers the part of the interview that
+`ragkit` cannot: what happens when the software is allowed to *do* something, how a change
+to it is released without breaking what already worked — and who checks the checker that
+the release decisions were made on.

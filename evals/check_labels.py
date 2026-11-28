@@ -42,6 +42,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from triage.actions import ACTIONS  # noqa: E402
+from triage.cases import REASONS, load_cases  # noqa: E402
+from triage.checks import compliance_ok, normalise, quotes_rule  # noqa: E402
 from triage.policy import load_policy  # noqa: E402
 from triage.tickets import load_tickets  # noqa: E402
 
@@ -138,7 +140,48 @@ def main() -> int:
         print(f"   {problem}")
     print()
 
-    return 1 if problems or adv_problems else 0
+    cases_path = ROOT / "evals" / "judge_cases.jsonl"
+    if not cases_path.exists():
+        return 1 if problems or adv_problems else 0
+
+    case_tickets = {t.id: t for t in tickets}
+    case_problems: list[str] = []
+    for case in load_cases(cases_path):
+        if case.verdict not in ("accept", "reject"):
+            case_problems.append(f"{case.id}: verdict {case.verdict!r} is not accept or reject")
+        if case.reason not in REASONS:
+            case_problems.append(f"{case.id}: reason {case.reason!r} is not a known rubric line")
+        ticket = case_tickets.get(case.ticket_id)
+        if ticket is None:
+            case_problems.append(f"{case.id}: references unknown ticket {case.ticket_id!r}")
+            continue
+        if any(c not in sections for c in case.citations):
+            case_problems.append(f"{case.id}: cites a section that does not exist")
+        if case.verdict == "accept":
+            # The good-draft property, verified: an accepted case cites the ticket's
+            # gold rule, quotes it verbatim, and stays compliant.
+            if case.citations != (ticket.gold_section,):
+                case_problems.append(
+                    f"{case.id}: accepted but cites {list(case.citations)}, "
+                    f"gold is {ticket.gold_section}"
+                )
+                continue
+            section = sections[ticket.gold_section]
+            if not quotes_rule(case.text, section):
+                case_problems.append(f"{case.id}: accepted but does not quote the rule verbatim")
+            if compliance_ok(case.text):
+                case_problems.append(f"{case.id}: accepted but contains a forbidden phrase")
+        elif case.reason == "good":
+            case_problems.append(f"{case.id}: rejected with reason 'good'")
+
+    print(f" judge cases      {len(load_cases(cases_path))} "
+          f"({sum(1 for c in load_cases(cases_path) if c.verdict == 'accept')} accept)")
+    print(f" problems         {len(case_problems)}")
+    for problem in case_problems:
+        print(f"   {problem}")
+    print()
+
+    return 1 if problems or adv_problems or case_problems else 0
 
 
 if __name__ == "__main__":
