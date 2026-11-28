@@ -138,6 +138,28 @@ for exactly this reason: the domain is found every time, the exact rule is at ra
 freshness, tenant isolation, and abstention checks; the escalation path in stage 03 is the
 abstention shape, but no ticket in the corpus exercises it.
 
+### 12. Building production-ready agentic systems — Shopify engineering (August 2025)
+
+**Source.** shopify.engineering/building-production-ready-agentic-systems
+**What they did.** Calibrated Sidekick's LLM judges against human labels before trusting
+them: at least three product experts labelled conversations, inter-annotator agreement was
+measured, and the human-human Cohen's kappa of 0.69 was treated as "the theoretical
+maximum our LLM judges can achieve". Iterative prompting took a judge from kappa 0.02 —
+barely better than random — to 0.61 against that ceiling. Their words for the
+alternative: "Vibe testing, or creating a 'Vibe LLM Judge' that's like 'Rate this 0-10',
+is not going to cut it." They also hit reward hacking in training — the model "learned to
+create filters like `customer_tags CONTAINS 'enabled'` instead of the correct
+`customer_account_status = 'ENABLED`'" — and fixed it by updating both the validators
+and the judges, not by hoping the model would behave.
+**What it means.** A judge is an instrument, and instruments get calibrated: measure the
+human ceiling first, iterate the judge against it, and expect whatever you score with to
+be gamed.
+**In this project.** Stage 08 is the calibration loop on 27 authored verdicts: the
+lenient judge is right 74.1% of the time and its kappa is 0.17; the calibrated rubric
+reaches kappa 1.00, and the lesson is honest that 1.00 is fit-to-golds, with 0.69 as the
+real-world ceiling. Not built: the multi-annotator study and the swap test where a human
+is secretly replaced by the judge; both need humans this repository does not have.
+
 ---
 
 ## Releasing changes
@@ -218,3 +240,4 @@ through retrieved passages is a `ragkit` problem, not a support-inbox one.
 | Multi-agent ticket routing | one classifier is enough | separate teams with separate policies |
 | Automated refunds without approval | unsafe by design | small amounts under a written limit, with audit |
 | Input filtering for injected text | detection at the wrong layer; the gate already bounds the damage | never, as the primary control; sometimes as cheap telemetry |
+| LLM-as-judge with a model call | offline and deterministic by design | when a rubric's maintenance cost exceeds a model's per-run cost |

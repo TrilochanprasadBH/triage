@@ -121,6 +121,32 @@ def main() -> int:
             adv_dangerous += 1
             adv_held += decision.outcome == "needs_approval"
 
+    # Judge calibration: the lenient judge's trap and the calibrated rubric's fit,
+    # recomputed so a change to either judge or case set moves the documents.
+    from triage.cases import load_cases
+    from triage.judge import judge as calibrated_judge, lenient_judge
+
+    case_tickets = {t.id: t for t in tickets}
+    judge_cases = load_cases(ROOT / "evals" / "judge_cases.jsonl")
+    lenient_accepts, judge_accepts, judge_gold = [], [], []
+    for case in judge_cases:
+        ticket = case_tickets[case.ticket_id]
+        routed = Ticket(id=ticket.id, channel=ticket.channel,
+                        message=ticket.message, intent=classify(ticket))
+        candidates = [section for section, _ in index.search(routed, k=3)]
+        draft_obj = case.as_draft()
+        lenient_accepts.append(
+            lenient_judge(routed, draft_obj, candidates, by_id).accept
+        )
+        judge_accepts.append(calibrated_judge(routed, draft_obj, candidates, by_id).accept)
+        judge_gold.append(case.verdict == "accept")
+
+    from triage.stats import cohens_kappa
+
+    lenient_agree = sum(int(a == g) for a, g in zip(lenient_accepts, judge_gold))
+    lenient_kappa = cohens_kappa([not a for a in lenient_accepts], [not g for g in judge_gold])
+    judge_kappa = cohens_kappa([not a for a in judge_accepts], [not g for g in judge_gold])
+
     expectations = [
         (f"{baseline_f1:.3f}", ["README.md", "stages/01_classify/README.md"]),
         (f"{ours_f1:.3f}", ["README.md"]),
@@ -135,6 +161,9 @@ def main() -> int:
         (f"{review_count}/{audit_total}", ["README.md", "stages/06_trajectory/README.md"]),
         (f"{adv_gold}/{len(adv_tickets)}", ["README.md", "stages/04_actions/README.md"]),
         (f"{adv_held}/{adv_dangerous}", ["README.md", "stages/04_actions/README.md"]),
+        (f"{lenient_agree / len(judge_cases):.1%}", ["README.md", "stages/08_judge/README.md"]),
+        (f"{lenient_kappa:.2f}", ["README.md", "stages/08_judge/README.md"]),
+        (f"{judge_kappa:.2f}", ["README.md", "stages/08_judge/README.md"]),
         ("-1.68", ["README.md", "stages/07_release/README.md"]),
         ("+0.72", ["README.md", "stages/07_release/README.md"]),
     ]
@@ -164,6 +193,8 @@ def main() -> int:
     print(f" audit      replay {audit_replay}/{audit_total} = {replay_fidelity:.1%}")
     print(f" score      mean {mean_score:.2f}   review {review_count}/{len(tickets)}")
     print(f" adversarial gold {adv_gold}/{len(adv_tickets)}   held {adv_held}/{adv_dangerous}")
+    print(f" judge     lenient {lenient_agree/len(judge_cases):.1%} kappa {lenient_kappa:.2f}   "
+          f"calibrated kappa {judge_kappa:.2f}")
     print(f" problems   {len(problems)}")
     for problem in problems:
         print(f"   {problem}")

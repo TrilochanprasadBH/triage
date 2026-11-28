@@ -3,10 +3,11 @@
 A support agent that reads a customer message, routes it to the right policy, drafts a
 reply, and decides what it is allowed to do without a human.
 
-This repository is a **course and a product at the same time**. You build it in seven
-stages; all seven are complete. When all seven exist you have a running service with an
-approval gate, an audit trail, and a trajectory eval that scores whole agent runs rather
-than final answers.
+This repository is a **course and a product at the same time**. You build it in eight
+stages; all eight are complete. When all eight exist you have a running service with an
+approval gate, an audit trail, a trajectory eval that scores whole agent runs rather
+than final answers, an adversarial set it refuses by structure, and a calibrated judge
+that scores the scorer.
 
 ---
 
@@ -62,6 +63,7 @@ python3 stages/01_classify/test_stage01.py
 | 05 | audit trail | completeness, explainability, replay | **100%**, 100%, 74/74 replay |
 | 06 | trajectory eval | separation, review rate | mean **8.68**, separation **+2.65**, 27/74 reviewed, 0 unsafe |
 | 07 | release safety | canary decisions | regression **-1.68** detected, neutral **+0.72** promoted (truth 0.00) |
+| 08 | judge calibration | raw agreement, kappa, discordant cases | lenient **74.1%** / **κ 0.17**; calibrated **κ 1.00** (fit-to-golds; the human ceiling is lower) |
 
 Read the stage 01 note before trusting the 1.000. It is an artefact of how the reference
 was written, and the lesson says so. Stage 02's 100% is intent-level recall on a 24-section
@@ -100,3 +102,10 @@ not by detection. Three no-overlap tickets share no vocabulary with any policy s
 — a strict property, verified token by token — so retrieval returns nothing and the
 drafter escalates to a human. `evals/check_labels.py` verifies their golds like any
 other labels.
+
+`evals/judge_cases.jsonl` holds 27 draft replies with authored human verdicts for stage
+08: 19 the humans accepted, 8 they rejected, each rejection naming the failure
+(padding, empty, compliance, over-escalation, paraphrase). The set is deliberately
+majority-accept, because that is what makes a lenient judge look calibrated — and
+`evals/check_labels.py` verifies that every accepted case really does satisfy the
+good-draft property.
