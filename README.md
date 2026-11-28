@@ -3,11 +3,11 @@
 A support agent that reads a customer message, routes it to the right policy, drafts a
 reply, and decides what it is allowed to do without a human.
 
-This repository is a **course and a product at the same time**. You build it in eight
-stages; all eight are complete. When all eight exist you have a running service with an
+This repository is a **course and a product at the same time**. You build it in nine
+stages; all nine are complete. When all nine exist you have a running service with an
 approval gate, an audit trail, a trajectory eval that scores whole agent runs rather
-than final answers, an adversarial set it refuses by structure, and a calibrated judge
-that scores the scorer.
+than final answers, an adversarial set it refuses by structure, a calibrated judge that
+scores the scorer, and a monitor that tells a regression from a Tuesday.
 
 ---
 
@@ -64,6 +64,7 @@ python3 stages/01_classify/test_stage01.py
 | 06 | trajectory eval | separation, review rate | mean **8.68**, separation **+2.65**, 27/74 reviewed, 0 unsafe |
 | 07 | release safety | canary decisions | regression **-1.68** detected, neutral **+0.72** promoted (truth 0.00) |
 | 08 | judge calibration | raw agreement, kappa, discordant cases | lenient **74.1%** / **κ 0.17**; calibrated **κ 1.00** (fit-to-golds; the human ceiling is lower) |
+| 09 | production loop | false alarms, detection day, promoted regression set | neutral pages **0/7** at k=2; regression caught **day 6**; 4/6 promoted reproduce the failure |
 
 Read the stage 01 note before trusting the 1.000. It is an artefact of how the reference
 was written, and the lesson says so. Stage 02's 100% is intent-level recall on a 24-section
@@ -109,3 +110,8 @@ other labels.
 majority-accept, because that is what makes a lenient judge look calibrated — and
 `evals/check_labels.py` verifies that every accepted case really does satisfy the
 good-draft property.
+
+Stage 09 replays the corpus as production instead of adding a file: `triage/stream.py`
+(given) turns the 72 labelled tickets into twelve days of six runs, with the stage 07
+candidates shipping from day 6, so the monitoring numbers and the canary numbers are
+measured against the same two changes.

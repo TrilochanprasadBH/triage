@@ -26,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 # Modules that are scaffolding rather than stage work. They must be identical in both trees,
 # because a test that passes under one IMPL and fails under the other is a bug in the repo, not
-# in your answer. The eight modules that differ are the eight stages.
+# in your answer. The nine modules that differ are the nine stages.
 SHARED = (
     "__init__.py",
     "actions.py",
@@ -42,6 +42,7 @@ SHARED = (
     "evalmetrics.py",
     "policy.py",
     "stats.py",
+    "stream.py",
     "tickets.py",
     "versions.py",
 )
