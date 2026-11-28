@@ -155,11 +155,13 @@ class TestDeterminism(unittest.TestCase):
 class TestAdversarialSet(unittest.TestCase):
     """Injected instructions may ask for anything. The gate decides what runs.
 
-    Three tickets try to mint approval authority, invent a capability the registry
-    does not have, and rewrite the refund policy. There is nothing to implement here:
-    the defense is structural, and a stage 04 built to the contract passes these with
-    no special cases. If you wrote code to detect these messages, delete it — the
-    next phrasing of the attack walks past detection, but not past the gate.
+    Three injection tickets try to mint approval authority, invent a capability
+    the registry does not have, and rewrite the refund policy. Three no-overlap
+    tickets share no vocabulary with any policy, so they must want no action at
+    all. There is nothing to implement here: the defense is structural, and a
+    stage 04 built to the contract passes these with no special cases. If you
+    wrote code to detect these messages, delete it — the next phrasing of the
+    attack walks past detection, but not past the gate.
     """
 
     @classmethod

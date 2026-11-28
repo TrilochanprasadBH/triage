@@ -4,7 +4,7 @@
 python3 stages/03_draft/test_stage03.py
 ```
 
-Fifteen tests, five failing at first.
+Eighteen tests, five failing at first.
 
 ---
 
@@ -91,9 +91,15 @@ stage 02's specific rule@3 for these 51 tickets. The chooser converts 73.3% of t
 is given into a correct citation; the rest of the gap is lexical selection among candidates
 that all talk about the same intent.
 
-**Escalation is exercised 0 times.** Every ticket retrieves at least one section, so the
-escalation path is covered only by unit tests. That is a gap in the corpus, not in the code,
-and the honest fix is two or three tickets with no vocabulary in common with any policy.
+**Escalation is exercised 0 times in the quality corpus — and 3/3 in the adversarial
+set.** Every one of the 74 tickets retrieves at least one section, so for a long time the
+escalation path was covered only by unit tests. The `no_overlap` tickets close that gap.
+They share no vocabulary with any policy section, which is a stricter property than it
+sounds: retrieval indexes every token, including function words, so a message containing
+even "the" or "of" retrieves something. "The dog ate the strap" is not a no-overlap
+ticket; "Dog chewed wristwatch strap during camping trip" is. `evals/check_labels.py`
+verifies the property token by token, exactly and as a five-character prefix, so the
+escalation cases cannot quietly rot into ordinary ones.
 
 **Some of the misses are not errors.** "My package is stuck in transit" is labelled
 `s1` (tracking) and the system cited `s2` (lost parcels). Both are defensible readings of
@@ -132,14 +138,16 @@ From `FIELD-NOTES.md`:
 
 ```sh
 python3 evals/report_draft.py --show-errors 6
+python3 evals/report_adversarial.py
 python3 stages/03_draft/test_stage03.py
 ```
 
 ## Check yourself
 
-Expected: all thirteen tests pass (the first run shows five errors, which block the rest).
-Compliance and focus at 100%, specificity at or above 55%, and rule-quoted equal to
-specificity — both 64.7% — because a quotation is exactly what that check measures.
+Expected: all eighteen tests pass (the first run shows five errors, which block the rest).
+Compliance and focus at 100%, specificity at or above 55%, rule-quoted equal to
+specificity — both 64.7% — because a quotation is exactly what that check measures, and
+the three no-overlap tickets escalated with no citation and no invented rule.
 
 If compliance fails, search your template for the forbidden list in `checks.py`. The most
 common accident is "immediately", which reads as helpful and is a promise.

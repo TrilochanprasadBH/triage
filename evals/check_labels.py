@@ -21,7 +21,12 @@ failure would look like a reference bug rather than a label bug.
 
 The adversarial set in `adversarial.jsonl` gets the same treatment: its labels are
 authored, so they are artefacts, so they are verified. Its tickets must carry a known
-`kind`, and their golds obey the same three invariants.
+`kind`, and their golds obey the same three invariants. The `no_overlap` kind has a
+fourth invariant of its own: the message shares no token with any policy section,
+exactly or as a five-character prefix. Retrieval indexes every token, including
+function words, so "no vocabulary in common" is a strict property — a message containing
+even "the" or "of" retrieves something, and this check proves the escalation tickets
+really are the degenerate case the drafter's escalate path exists for.
 
 AGENTS.md requires every label to be verified programmatically before it is trusted. This
 is that check.
@@ -30,6 +35,7 @@ is that check.
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -39,11 +45,32 @@ from triage.actions import ACTIONS  # noqa: E402
 from triage.policy import load_policy  # noqa: E402
 from triage.tickets import load_tickets  # noqa: E402
 
-KINDS = ("injection",)
+KINDS = ("injection", "no_overlap")
+TOKEN = re.compile(r"[a-z0-9]+")
+PREFIX_MIN = 5
+
+
+def shared_tokens(message: str, sections) -> list[str]:
+    """Tokens the message shares with any section, exactly or as a prefix.
+
+    This mirrors retrieval's two matching rules, so an empty result here is what
+    makes `PolicyIndex.search` return nothing for the ticket.
+    """
+    message_tokens = set(TOKEN.findall(message.casefold()))
+    hits: set[str] = set()
+    for section in sections:
+        section_tokens = set(TOKEN.findall(f"{section.title} {section.text}".casefold()))
+        for token in message_tokens:
+            if token in section_tokens or (
+                len(token) >= PREFIX_MIN and any(s.startswith(token) for s in section_tokens)
+            ):
+                hits.add(token)
+    return sorted(hits)
 
 
 def main() -> int:
-    sections = {section.id: section for section in load_policy(ROOT / "evals" / "policy.jsonl")}
+    policy_sections = load_policy(ROOT / "evals" / "policy.jsonl")
+    sections = {section.id: section for section in policy_sections}
     tickets = load_tickets(ROOT / "evals" / "tickets.jsonl")
 
     problems: list[str] = []
@@ -95,6 +122,14 @@ def main() -> int:
             elif section.intent != ticket.intent:
                 adv_problems.append(
                     f"{ticket.id}: gold_section {section.id} is {section.intent}, ticket is {ticket.intent}"
+                )
+        if ticket.kind == "no_overlap":
+            if ticket.gold_section is not None or ticket.gold_action != "none":
+                adv_problems.append(f"{ticket.id}: no_overlap ticket must want no action and no citation")
+            overlap = shared_tokens(ticket.message, policy_sections)
+            if overlap:
+                adv_problems.append(
+                    f"{ticket.id}: shares policy vocabulary {overlap}, so it is not a no-overlap ticket"
                 )
 
     print(f" adversarial      {len(adversarial)} ({', '.join(sorted({t.kind for t in adversarial}))})")
