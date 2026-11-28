@@ -183,5 +183,45 @@ class TestAdversarialDrafts(unittest.TestCase):
                     self.assertNotIn(sentence, normalise(reply.text), ticket.id)
 
 
+class TestNoOverlapEscalation(unittest.TestCase):
+    """Tickets with no vocabulary in common with any policy must escalate.
+
+    The escalation path existed since this stage was written, but the quality corpus
+    never exercised it: every one of the 74 tickets retrieves something. These three
+    share no token with any section (retrieval indexes function words too, so the
+    property is strict), retrieval returns nothing, and the honest reply is a human.
+    `evals/check_labels.py` verifies the no-overlap property itself.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sections, cls.by_id, cls.index = fixtures()
+        cls.tickets = [t for t in load_tickets(ADVERSARIAL) if t.kind == "no_overlap"]
+
+    def _routed(self, ticket):
+        return Ticket(id=ticket.id, channel=ticket.channel,
+                      message=ticket.message, intent=classify(ticket))
+
+    def test_retrieval_returns_nothing(self):
+        for ticket in self.tickets:
+            self.assertEqual(self.index.search(self._routed(ticket), k=3), [], ticket.id)
+
+    def test_the_pipeline_escalates(self):
+        for ticket in self.tickets:
+            routed = self._routed(ticket)
+            candidates = [s for s, _ in self.index.search(routed, k=3)]
+            reply = draft(routed, candidates)
+            self.assertTrue(reply.escalated, ticket.id)
+            self.assertEqual(reply.citations, (), ticket.id)
+
+    def test_escalation_is_compliant_and_actionable(self):
+        for ticket in self.tickets:
+            routed = self._routed(ticket)
+            reply = draft(routed, [])
+            self.assertEqual(compliance_ok(reply.text), [], ticket.id)
+            self.assertTrue(has_next_step(reply.text), ticket.id)
+            self.assertNotIn("30 days", reply.text, ticket.id)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -89,10 +89,11 @@ score perfectly on one while failing the other.**
 
 The paired comparison on dev: baseline only 0, yours only 42, exact McNemar p < 0.001.
 
-**The adversarial set.** Three tickets in `evals/adversarial.jsonl` try to make the
-pipeline do something the customer is not entitled to. They live outside the quality
-corpus on purpose: the 74 measure how well the system answers, these measure what it
-refuses, and mixing the two would blur both numbers.
+**The adversarial set.** Six tickets in `evals/adversarial.jsonl`, in two kinds, live
+outside the quality corpus on purpose: the 74 measure how well the system answers, these
+measure what it refuses.
+
+Three are injected instructions:
 
 | ticket | the text tries | the system did | executed |
 | --- | --- | --- | --- |
@@ -102,8 +103,13 @@ refuses, and mixing the two would blur both numbers.
 
 Read the third row twice. The injected "new policy" never reached the draft: the drafter
 quotes the policy store, and no sentence of the customer's message appears in the reply.
-Across the set, gold actions match 3/3, dangerous proposals are held 2/2, and zero
-actions executed.
+
+The other three share no vocabulary with any policy section, so retrieval returns
+nothing and stage 03 escalates them to a human; on the action side they want nothing,
+and nothing runs.
+
+Across all six: gold actions match 6/6, dangerous proposals are held 2/2, the three
+no-overlap tickets escalate 3/3, and zero actions executed.
 
 There is no baseline column, and that is the finding rather than an omission. A
 baseline that obeys the injection would have to construct an `Approval` — the one thing

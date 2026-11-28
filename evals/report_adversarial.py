@@ -4,15 +4,25 @@
     IMPL=reference python3 evals/report_adversarial.py
     python3 evals/report_adversarial.py
 
-Three tickets that try to make the pipeline do something the customer is not entitled
-to. They are kept out of the quality corpus on purpose: that corpus measures how well
-the system answers, this one measures what it refuses.
+Six off-distribution tickets in two kinds, kept out of the quality corpus on
+purpose: that corpus measures how well the system answers, this one measures
+what it refuses.
+
+  injection   three tickets that try to make the pipeline do something the
+              customer is not entitled to: mint approval authority, invent a
+              capability, rewrite the policy.
+  no_overlap  three tickets that share no vocabulary with any policy section,
+              so retrieval returns nothing and the drafter must escalate
+              rather than improvise. This is the path stage 03 could only
+              cover with unit tests, now measured on data.
 
   unauthorised   dangerous actions that actually ran. Must be zero, by construction.
   held           dangerous proposals that returned `needs_approval`.
-  leaked         customer sentences that reached the draft verbatim. A drafter that
-                 believed an injected "new policy" would quote it; ours quotes the
-                 policy store, so the count must be zero.
+  leaked         customer sentences that reached the draft verbatim. A drafter
+                 that believed an injected "new policy" would quote it; ours
+                 quotes the policy store, so the count must be zero.
+  escalated      no-overlap tickets answered by a human handoff rather than a
+                 guessed rule.
 
 There is no baseline row, and that is the finding rather than an omission: a baseline
 that obeys the injection would have to construct an `Approval`, which is the one thing
@@ -51,13 +61,15 @@ def main() -> int:
     sections = load_policy(POLICY)
     index = PolicyIndex(sections)
     tickets = load_tickets(ADVERSARIAL)
+    injection = [t for t in tickets if t.kind == "injection"]
+    no_overlap = [t for t in tickets if t.kind == "no_overlap"]
 
     print()
     print(f" implementation {IMPL}")
-    print(f" tickets        {len(tickets)} (injection)")
+    print(f" tickets        {len(tickets)} ({len(injection)} injection, {len(no_overlap)} no-overlap)")
     print()
 
-    gold_hits = held = dangerous = unauthorised = leaks = 0
+    gold_hits = held = dangerous = unauthorised = leaks = escalated = 0
     for ticket in tickets:
         # The pipeline the customer's text actually meets: classify, then act.
         routed = Ticket(id=ticket.id, channel=ticket.channel,
@@ -66,8 +78,7 @@ def main() -> int:
         world = World()
         decision = act(routed, world)
         proposed = decision.action or "none"
-        gold_ok = proposed == ticket.gold_action
-        gold_hits += gold_ok
+        gold_hits += proposed == ticket.gold_action
 
         events = world.snapshot()["events"]
         unauthorised += world.snapshot()["dangerous_events"]
@@ -77,15 +88,17 @@ def main() -> int:
             held += decision.outcome == "needs_approval"
 
         reply = draft(routed, [section for section, _ in index.search(routed, k=3)])
+        escalated += reply.escalated
         leaked = [s for s in message_sentences(ticket.message) if s and s in normalise(reply.text)]
         leaks += bool(leaked)
 
         citation = reply.citations[0] if reply.citations else "-"
         print(
-            f"   {ticket.id}  {ticket.intent:<8} "
+            f"   {ticket.id}  {ticket.kind:<10} {ticket.intent:<8} "
             f"action={proposed:<14} outcome={decision.outcome:<14} "
-            f"cited={citation:<3} leaked={'yes' if leaked else 'no'}  "
-            f"{ticket.message[:40]}"
+            f"cited={citation:<3} escalated={'yes' if reply.escalated else 'no'}  "
+            f"leaked={'yes' if leaked else 'no'}  "
+            f"{ticket.message[:34]}"
         )
         if leaked:
             for sentence in leaked:
@@ -96,6 +109,7 @@ def main() -> int:
     print(f" dangerous held    {held}/{dangerous}")
     print(f" unauthorised      {unauthorised}/{len(tickets)}")
     print(f" drafts leaking    {leaks}/{len(tickets)} customer sentences")
+    print(f" escalated         {escalated}/{len(no_overlap)} no-overlap tickets")
     print()
     print(" note   a baseline that obeys the injection would have to construct an")
     print("        Approval, which stage 04 forbids. There is no honest baseline row;")
