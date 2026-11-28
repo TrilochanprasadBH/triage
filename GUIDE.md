@@ -1,6 +1,6 @@
 # Guide
 
-Eight stages. Each has a lesson in `stages/NN_name/README.md` and tests that define what
+Nine stages. Each has a lesson in `stages/NN_name/README.md` and tests that define what
 done means.
 
 Read this page once. Then work one stage at a time.
@@ -33,6 +33,7 @@ close it and rewrite your version from memory.
 | 06 | trajectory eval | score the process, not only the answer | +2.65 separation between good and bad runs |
 | 07 | release safety | a canary is how a bad prompt is caught on a fraction of traffic | regression caught at every share, neutral change promoted |
 | 08 | judge calibration | raw agreement flatters; kappa does not | lenient 74.1% and κ 0.17; calibrated κ 1.00 on authored golds |
+| 09 | production loop | a threshold from the noise, and the failure promoted into the next release's tests | neutral pages 0/7 at k=2; regression caught on day 6 |
 
 ## 3. What you should be able to say after each stage
 
@@ -73,6 +74,13 @@ and wonder about. After iterating the rubric, κ hit 1.00 on the authored set, a
 that number is fit-to-golds: Shopify's human ceiling was 0.69, and a judge that beats its
 humans is being gamed, not gifted."
 
+**After 09:** "Twelve days of replayed traffic, a threshold from the baseline's own
+noise, and both sides measured: the neutral change pages 0 out of 7 days at k = 2
+while the too-tight rule pages 2 out of 7 for reasons that have nothing to do with the
+change, and the regression is caught on the day it ships. The failing runs went into the
+next release's regression set — 6 tickets, 4 of them new failures and 2 old debt the
+alert finally surfaced."
+
 ## 4. The rules
 
 **Never tune on the held-out split.** The report shows development errors only, on
@@ -89,7 +97,8 @@ things; report them separately.
 
 ## 5. When you finish
 
-All eight stages are complete. The finished system answers the part of the interview that
+All nine stages are complete. The finished system answers the part of the interview that
 `ragkit` cannot: what happens when the software is allowed to *do* something, how a change
-to it is released without breaking what already worked — and who checks the checker that
-the release decisions were made on.
+to it is released without breaking what already worked, who checks the checker the
+release decisions were made on — and how, once it is live, you tell a regression from a
+Tuesday.

@@ -228,6 +228,34 @@ approval gate — and the adversarial set is mitigation 7. Not built: segregatio
 external content, mitigation 6: every ticket here is direct, and indirect injection
 through retrieved passages is a `ragkit` problem, not a support-inbox one.
 
+---
+
+## Monitoring production
+
+### 13. Demystifying evals for AI agents — Anthropic (January 2026)
+
+**Source.** anthropic.com/engineering/demystifying-evals-for-ai-agents
+**What they did.** Wrote the layer map for agent evaluation: automated evals pre-launch
+and in CI, then production monitoring post-launch "to detect distribution drift and
+unanticipated real-world failures", with each layer's costs stated as plainly as its
+benefits — production monitoring is "reactive; problems reach users before you know
+about them", its "signals can be noisy", and it "lacks ground truth for grading". The
+case for stacking layers is a safety-engineering frame: "no single evaluation layer
+catches every issue. With multiple methods combined, failures that slip through one
+layer are caught by another." Their description of teams without evals is the failure
+mode this project's stage 09 exists to prevent: "reactive loops — catching issues only
+in production, where fixing one failure creates others", unable to "distinguish real
+regressions from noise". Regression suites specifically "should have a nearly 100% pass
+rate... a decline in score signals that something is broken and needs to be improved".
+**What it means.** Monitoring is a layer, not a substitute: it is the ground-truth
+layer that catches what synthetic evals miss, and its noise problem is the reason the
+threshold has to be derived rather than felt.
+**In this project.** Stage 09 replays the stage 07 candidates as twelve days of live
+traffic: the neutral change pages 0/7 days at k = 2 and the regression is caught on the
+day it ships, with the failing runs promoted into a regression set for the next
+release. Not built: real instrumentation, sampling, and alert routing; each needs a
+production system this repository deliberately does not ship.
+
 
 ---
 

@@ -147,6 +147,27 @@ def main() -> int:
     lenient_kappa = cohens_kappa([not a for a in lenient_accepts], [not g for g in judge_gold])
     judge_kappa = cohens_kappa([not a for a in judge_accepts], [not g for g in judge_gold])
 
+    # Production loop: the monitoring numbers, recomputed from the stream so a change
+    # to the scorer, the stream, or the rule moves the documents that quote them.
+    from triage.monitor import baseline as stream_baseline, detect, promote
+    from triage.stream import BASELINE_DAYS, build_stream, daily_means
+    from triage.versions import no_rule, reword
+
+    neutral_days = build_stream(index, tickets, reword)
+    regression_days = build_stream(index, tickets, no_rule)
+    stream_mean, stream_sd = stream_baseline(daily_means(neutral_days)[:BASELINE_DAYS])
+    neutral_window = daily_means(neutral_days)[BASELINE_DAYS:]
+    regression_window = daily_means(regression_days)[BASELINE_DAYS:]
+    neutral_alerts = detect(stream_mean, stream_sd, neutral_window, 2.0)
+    regression_alerts = detect(stream_mean, stream_sd, regression_window, 2.0)
+    alert_day = BASELINE_DAYS + 1 + regression_alerts[0]
+    promoted_set = promote(regression_days[alert_day - 1])
+    production_scores = {run.ticket_id: run.score for day in neutral_days for run in day}
+    shipped_scores = {run.ticket_id: run.score for run in regression_days[alert_day - 1]}
+    reproduced = sum(
+        1 for tid in promoted_set if shipped_scores[tid] < production_scores[tid]
+    )
+
     expectations = [
         (f"{baseline_f1:.3f}", ["README.md", "stages/01_classify/README.md"]),
         (f"{ours_f1:.3f}", ["README.md"]),
@@ -164,6 +185,13 @@ def main() -> int:
         (f"{lenient_agree / len(judge_cases):.1%}", ["README.md", "stages/08_judge/README.md"]),
         (f"{lenient_kappa:.2f}", ["README.md", "stages/08_judge/README.md"]),
         (f"{judge_kappa:.2f}", ["README.md", "stages/08_judge/README.md"]),
+        (f"{len(neutral_alerts)}/{len(neutral_window)}",
+         ["README.md", "stages/09_monitor/README.md"]),
+        (f"day {alert_day}", ["README.md", "stages/09_monitor/README.md"]),
+        (f"{len(regression_alerts)}/{len(regression_window)}",
+         ["stages/09_monitor/README.md"]),
+        (f"{reproduced}/{len(promoted_set)}",
+         ["README.md", "stages/09_monitor/README.md"]),
         ("-1.68", ["README.md", "stages/07_release/README.md"]),
         ("+0.72", ["README.md", "stages/07_release/README.md"]),
     ]
@@ -195,6 +223,9 @@ def main() -> int:
     print(f" adversarial gold {adv_gold}/{len(adv_tickets)}   held {adv_held}/{adv_dangerous}")
     print(f" judge     lenient {lenient_agree/len(judge_cases):.1%} kappa {lenient_kappa:.2f}   "
           f"calibrated kappa {judge_kappa:.2f}")
+    print(f" monitor   neutral {len(neutral_alerts)}/{len(neutral_window)} pages   "
+          f"regression caught day {alert_day}   "
+          f"promoted {reproduced}/{len(promoted_set)} reproduce")
     print(f" problems   {len(problems)}")
     for problem in problems:
         print(f"   {problem}")
