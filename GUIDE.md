@@ -28,7 +28,7 @@ close it and rewrite your version from memory.
 | 01 | intent classifier | classification is evidence accumulation, not first match | macro-F1 0.785 baseline → 1.000 reference, both splits |
 | 02 | policy retrieval | a decision needs a citation to the rule it follows | recall@3 100%, coherence 73.9% |
 | 03 | reply drafting | a draft is a claim, and claims have compliance rules | 100% compliant, 64.7% specific, ceiling 88% |
-| 04 | actions and approval | the model may request; only a human may approve | 100% correct proposals, zero unauthorised |
+| 04 | actions and approval | the model may request; only a human may approve | 100% correct proposals, zero unauthorised; adversarial 3/3 refused by structure |
 | 05 | audit trail | if it cannot be replayed, it did not happen | 100% complete, 74/74 replay, 0 integrity issues |
 | 06 | trajectory eval | score the process, not only the answer | +2.65 separation between good and bad runs |
 | 07 | release safety | a canary is how a bad prompt is caught on a fraction of traffic | regression caught at every share, neutral change promoted |
@@ -47,7 +47,9 @@ ceiling of 88%, so I know the next hour belongs in retrieval, not in templates."
 
 **After 04:** "Refunds and cancellations require approval from outside the model. My
 baseline was 100% safe and 19% correct, which is why safety and quality are separate
-numbers."
+numbers. Three injected tickets tried to mint authority, invent a capability, and
+rewrite the policy; the gate, the registry, and the policy store refused all three, and
+there is no detection code anywhere."
 
 **After 05:** "A record that replays 99% of the time and explains 11% of decisions is a
 log, not an audit trail; my record explains all of them and replays all of them."

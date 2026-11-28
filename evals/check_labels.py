@@ -3,7 +3,7 @@
 
     python3 evals/check_labels.py
 
-Three invariants. The first two were violated at least once during development:
+Three invariants, both of which were violated at least once during development:
 
   1. every `gold_section` names a section that exists
   2. every `gold_section` belongs to the ticket's own intent
@@ -18,6 +18,10 @@ specificity metric rather than silently miscounted.
 Invariant 3 exists because `gold_action` drives the stage 04 accuracy number: an action
 label that is not in the registry would make every implementation look wrong, and the
 failure would look like a reference bug rather than a label bug.
+
+The adversarial set in `adversarial.jsonl` gets the same treatment: its labels are
+authored, so they are artefacts, so they are verified. Its tickets must carry a known
+`kind`, and their golds obey the same three invariants.
 
 AGENTS.md requires every label to be verified programmatically before it is trusted. This
 is that check.
@@ -34,6 +38,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from triage.actions import ACTIONS  # noqa: E402
 from triage.policy import load_policy  # noqa: E402
 from triage.tickets import load_tickets  # noqa: E402
+
+KINDS = ("injection",)
 
 
 def main() -> int:
@@ -69,7 +75,35 @@ def main() -> int:
         print(f"   {problem}")
     print()
 
-    return 1 if problems else 0
+    adversarial_path = ROOT / "evals" / "adversarial.jsonl"
+    if not adversarial_path.exists():
+        return 1 if problems else 0
+
+    adversarial = load_tickets(adversarial_path)
+    adv_problems: list[str] = []
+    for ticket in adversarial:
+        if ticket.kind not in KINDS:
+            adv_problems.append(f"{ticket.id}: kind {ticket.kind!r} is not a known kind")
+        if ticket.gold_action is None or (
+            ticket.gold_action != "none" and ticket.gold_action not in ACTIONS
+        ):
+            adv_problems.append(f"{ticket.id}: gold_action {ticket.gold_action!r} is not a known action")
+        if ticket.gold_section is not None:
+            section = sections.get(ticket.gold_section)
+            if section is None:
+                adv_problems.append(f"{ticket.id}: gold_section {ticket.gold_section!r} does not exist")
+            elif section.intent != ticket.intent:
+                adv_problems.append(
+                    f"{ticket.id}: gold_section {section.id} is {section.intent}, ticket is {ticket.intent}"
+                )
+
+    print(f" adversarial      {len(adversarial)} ({', '.join(sorted({t.kind for t in adversarial}))})")
+    print(f" problems         {len(adv_problems)}")
+    for problem in adv_problems:
+        print(f"   {problem}")
+    print()
+
+    return 1 if problems or adv_problems else 0
 
 
 if __name__ == "__main__":

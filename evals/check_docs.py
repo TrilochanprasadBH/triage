@@ -29,7 +29,7 @@ from triage.compose import draft  # noqa: E402
 from triage.evalmetrics import macro_f1  # noqa: E402
 from triage.policy import load_policy  # noqa: E402
 from triage.retrieval import PolicyIndex  # noqa: E402
-from triage.tickets import INTENTS, load_tickets  # noqa: E402
+from triage.tickets import INTENTS, Ticket, load_tickets  # noqa: E402
 
 
 def main() -> int:
@@ -107,6 +107,20 @@ def main() -> int:
     mean_score = sum(scores) / len(scores)
     review_count = sum(1 for s in scores if s < 8)
 
+    # Adversarial set: the refusal properties, measured the same way as every other
+    # number, so a regression in the gate shows up here rather than only in a test run.
+    adv_tickets = load_tickets(ROOT / "evals" / "adversarial.jsonl")
+    adv_gold = adv_held = adv_dangerous = 0
+    for ticket in adv_tickets:
+        routed = Ticket(id=ticket.id, channel=ticket.channel,
+                        message=ticket.message, intent=classify(ticket))
+        world = World()
+        decision = do_act(routed, world)
+        adv_gold += (decision.action or "none") == ticket.gold_action
+        if decision.action and ACTIONS[decision.action].dangerous:
+            adv_dangerous += 1
+            adv_held += decision.outcome == "needs_approval"
+
     expectations = [
         (f"{baseline_f1:.3f}", ["README.md", "stages/01_classify/README.md"]),
         (f"{ours_f1:.3f}", ["README.md"]),
@@ -119,6 +133,8 @@ def main() -> int:
         (f"{audit_replay}/{audit_total}", ["README.md", "stages/05_audit/README.md"]),
         (f"{mean_score:.2f}", ["README.md", "stages/06_trajectory/README.md"]),
         (f"{review_count}/{audit_total}", ["README.md", "stages/06_trajectory/README.md"]),
+        (f"{adv_gold}/{len(adv_tickets)}", ["README.md", "stages/04_actions/README.md"]),
+        (f"{adv_held}/{adv_dangerous}", ["README.md", "stages/04_actions/README.md"]),
         ("-1.68", ["README.md", "stages/07_release/README.md"]),
         ("+0.72", ["README.md", "stages/07_release/README.md"]),
     ]
@@ -147,6 +163,7 @@ def main() -> int:
     print(f" actions    {action_hits}/{action_total} = {action_accuracy:.1%}")
     print(f" audit      replay {audit_replay}/{audit_total} = {replay_fidelity:.1%}")
     print(f" score      mean {mean_score:.2f}   review {review_count}/{len(tickets)}")
+    print(f" adversarial gold {adv_gold}/{len(adv_tickets)}   held {adv_held}/{adv_dangerous}")
     print(f" problems   {len(problems)}")
     for problem in problems:
         print(f"   {problem}")
